@@ -12,6 +12,7 @@ from attack_path_mapper.analyzers.kerberoast import find_kerberoastable
 from attack_path_mapper.analyzers.path_finder import find_paths_to_hvt, find_shortest_path
 from attack_path_mapper.analyzers.priv_esc import find_priv_esc_patterns
 from attack_path_mapper.graph import IdentityGraph
+from attack_path_mapper.charts import ascii_path
 from attack_path_mapper.mock_data import write_sample_data
 from attack_path_mapper.models import Finding, Severity
 from attack_path_mapper.parsers.ad_parser import build_ad_graph
@@ -82,7 +83,16 @@ def cmd_analyze(args: argparse.Namespace) -> None:
     if paths:
         print(f"\nAttack paths found: {len(paths)}")
         for i, p in enumerate(paths[:10], 1):
-            print(f"  {i}. {p.description} (risk: {p.risk_score})")
+            node_names = []
+            edge_labels = []
+            for j, nid in enumerate(p.nodes):
+                node = graph.get_node(nid)
+                node_names.append(node.display_name if node else nid)
+                if j < len(p.edges):
+                    edge_labels.append(p.edges[j].edge_type.value)
+            path_str = ascii_path(node_names, edge_labels)
+            print(f"\n  [{i}] risk={p.risk_score}  {p.description}")
+            print(f"      {path_str}")
 
     for f in all_findings:
         print(f"\n[{f.severity.value.upper()}] {f.title}")

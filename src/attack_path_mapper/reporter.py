@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from pathlib import Path
 
+from attack_path_mapper.charts import path_length_histogram_svg, risk_distribution_svg
 from attack_path_mapper.graph import IdentityGraph
 from attack_path_mapper.models import AttackPath, Finding, Severity
 
@@ -65,6 +66,10 @@ footer {{ margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--borde
 <div class="stat"><div class="num">{total_paths}</div><div class="label">Attack Paths</div></div>
 </div>
 
+<div style="display:flex;gap:2rem;flex-wrap:wrap;margin:1.5rem 0;align-items:flex-start;">
+{charts_html}
+</div>
+
 {findings_html}
 
 {paths_html}
@@ -94,6 +99,14 @@ def generate_report(
     findings_html = _render_findings(findings)
     paths_html = _render_paths(graph, paths)
 
+    chart_parts: list[str] = []
+    if paths:
+        risk_scores = [p.risk_score for p in paths]
+        chart_parts.append(f"<div>{risk_distribution_svg(risk_scores)}</div>")
+        path_lens = [p.length for p in paths]
+        chart_parts.append(f"<div>{path_length_histogram_svg(path_lens)}</div>")
+    charts_html = "\n".join(chart_parts)
+
     html = _HTML_TEMPLATE.format(
         subtitle=f"Domain: {_guess_domain(graph)} -- {len(findings)} findings across {graph.node_count} objects",
         total_nodes=graph.node_count,
@@ -102,6 +115,7 @@ def generate_report(
         critical_count=severity_counts[Severity.CRITICAL],
         high_count=severity_counts[Severity.HIGH],
         total_paths=len(paths),
+        charts_html=charts_html,
         findings_html=findings_html,
         paths_html=paths_html,
         timestamp=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
