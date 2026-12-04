@@ -57,6 +57,22 @@ class IdentityGraph:
     def get_all_edges(self) -> list[Edge]:
         return list(self._edges)
 
+    def remove_edge(self, source_id: str, target_id: str, edge_type: EdgeType) -> bool:
+        """Remove a specific edge. Returns True if found and removed."""
+        for i, edge in enumerate(self._edges):
+            if edge.source_id == source_id and edge.target_id == target_id and edge.edge_type == edge_type:
+                self._edges.pop(i)
+                self._adjacency[source_id] = [
+                    e for e in self._adjacency[source_id]
+                    if not (e.target_id == target_id and e.edge_type == edge_type)
+                ]
+                self._reverse_adjacency[target_id] = [
+                    e for e in self._reverse_adjacency[target_id]
+                    if not (e.source_id == source_id and e.edge_type == edge_type)
+                ]
+                return True
+        return False
+
     def has_edge(self, source_id: str, target_id: str, edge_type: Optional[EdgeType] = None) -> bool:
         for edge in self._adjacency.get(source_id, []):
             if edge.target_id == target_id:

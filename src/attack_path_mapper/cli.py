@@ -19,6 +19,12 @@ from attack_path_mapper.parsers.ad_parser import build_ad_graph
 from attack_path_mapper.parsers.aws_parser import parse_aws_iam
 from attack_path_mapper.parsers.azure_parser import parse_azure_roles
 from attack_path_mapper.reporter import generate_report
+from attack_path_mapper.whatif import (
+    simulate_remove_edge_type,
+    simulate_remove_node,
+    generate_reduction_recommendations,
+    format_recommendations,
+)
 
 
 def cmd_map(args: argparse.Namespace) -> None:
@@ -123,6 +129,49 @@ def cmd_report(args: argparse.Namespace) -> None:
     print(f"  {len(findings)} findings, {len(paths)} attack paths")
 
 
+def cmd_whatif(args: argparse.Namespace) -> None:
+    """Simulate impact of removing an edge type or node."""
+    input_dir = Path(args.input)
+    graph = _build_graph_from_dir(input_dir, args.domain)
+
+    if args.remove_edge:
+        try:
+            edge_type = EdgeType(args.remove_edge)
+        except ValueError:
+            print(f"Unknown edge type: {args.remove_edge}")
+            print(f"Valid types: {', '.join(e.value for e in EdgeType)}")
+            sys.exit(1)
+        result = simulate_remove_edge_type(graph, edge_type)
+        print(f"\nWhat-if: Remove all {args.remove_edge} edges")
+        print(f"  Paths before: {result.paths_before}")
+        print(f"  Paths after:  {result.paths_after}")
+        print(f"  Eliminated:   {result.paths_eliminated} ({result.reduction_pct}%)")
+
+    elif args.remove_node:
+        node_id = _resolve_target(graph, args.remove_node)
+        if not node_id:
+            print(f"Node not found: {args.remove_node}")
+            sys.exit(1)
+        result = simulate_remove_node(graph, node_id)
+        print(f"\nWhat-if: Disable {args.remove_node}")
+        print(f"  Paths before: {result.paths_before}")
+        print(f"  Paths after:  {result.paths_after}")
+        print(f"  Eliminated:   {result.paths_eliminated} ({result.reduction_pct}%)")
+
+    else:
+        print("Specify --remove-edge or --remove-node")
+        sys.exit(1)
+
+
+def cmd_recommend(args: argparse.Namespace) -> None:
+    """Generate attack surface reduction recommendations."""
+    input_dir = Path(args.input)
+    graph = _build_graph_from_dir(input_dir, args.domain)
+
+    recs = generate_reduction_recommendations(graph)
+    print(format_recommendations(recs))
+
+
 def cmd_mock(args: argparse.Namespace) -> None:
     """Generate synthetic sample data."""
     output_dir = Path(args.output)
@@ -223,6 +272,16 @@ examples:
     report_p.add_argument("--input", "-i", required=True, help="Input directory")
     report_p.add_argument("--domain", default="corp.test", help="Domain name")
 
+    whatif_p = subs.add_parser("whatif", help="Simulate impact of removing edges or nodes")
+    whatif_p.add_argument("--input", "-i", required=True, help="Input directory")
+    whatif_p.add_argument("--domain", default="corp.test", help="Domain name")
+    whatif_p.add_argument("--remove-edge", help="Edge type to simulate removing (e.g. GenericAll)")
+    whatif_p.add_argument("--remove-node", help="Node name or ID to simulate disabling")
+
+    recommend_p = subs.add_parser("recommend", help="Generate attack surface reduction recommendations")
+    recommend_p.add_argument("--input", "-i", required=True, help="Input directory")
+    recommend_p.add_argument("--domain", default="corp.test", help="Domain name")
+
     mock_p = subs.add_parser("mock", help="Generate synthetic sample data")
 
     args = parser.parse_args()
@@ -231,6 +290,8 @@ examples:
         "map": cmd_map,
         "analyze": cmd_analyze,
         "report": cmd_report,
+        "whatif": cmd_whatif,
+        "recommend": cmd_recommend,
         "mock": cmd_mock,
     }
 
