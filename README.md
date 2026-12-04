@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/rumaiiis/attack-path-mapper/actions/workflows/ci.yml/badge.svg)](https://github.com/rumaiiis/attack-path-mapper/actions/workflows/ci.yml)
 
+![Python](https://img.shields.io/badge/python-3.9%2B-blue?style=flat-square) ![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)
+
 Feed it AD exports, Azure/Entra role assignments, or AWS IAM data. It builds an identity graph. Then it finds every path from a compromised account to Domain Admin, Global Administrator, or whatever else you mark as high-value.
 
 Think of it as a quick offline BloodHound alternative for assessments where you can't (or don't want to) run a full collector.
