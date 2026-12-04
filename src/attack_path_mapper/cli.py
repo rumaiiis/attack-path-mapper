@@ -11,6 +11,7 @@ from attack_path_mapper.analyzers.delegation import find_delegation_issues
 from attack_path_mapper.analyzers.kerberoast import find_kerberoastable
 from attack_path_mapper.analyzers.path_finder import find_paths_to_hvt, find_shortest_path
 from attack_path_mapper.analyzers.priv_esc import find_priv_esc_patterns
+from attack_path_mapper.compliance_mapper import map_findings_to_framework, print_compliance_report
 from attack_path_mapper.graph import IdentityGraph
 from attack_path_mapper.charts import ascii_path
 from attack_path_mapper.mock_data import write_sample_data
@@ -19,6 +20,11 @@ from attack_path_mapper.parsers.ad_parser import build_ad_graph
 from attack_path_mapper.parsers.aws_parser import parse_aws_iam
 from attack_path_mapper.parsers.azure_parser import parse_azure_roles
 from attack_path_mapper.reporter import generate_report
+from attack_path_mapper.risk_scorer import (
+    identify_chokepoints,
+    print_risk_report,
+    score_path,
+)
 from attack_path_mapper.whatif import (
     simulate_remove_edge_type,
     simulate_remove_node,
@@ -282,6 +288,17 @@ examples:
     recommend_p.add_argument("--input", "-i", required=True, help="Input directory")
     recommend_p.add_argument("--domain", default="corp.test", help="Domain name")
 
+    risk_p = subs.add_parser("risk-score", help="Score attack paths by risk")
+    risk_p.add_argument("--input", "-i", required=True, help="Input directory")
+    risk_p.add_argument("--domain", default="corp.test", help="Domain name")
+    risk_p.add_argument("--source", "-s", help="Source node (compromised account)")
+
+    compliance_p = subs.add_parser("compliance", help="Map findings to compliance frameworks")
+    compliance_p.add_argument("--input", "-i", required=True, help="Input directory")
+    compliance_p.add_argument("--domain", default="corp.test", help="Domain name")
+    compliance_p.add_argument("--framework", "-f", choices=["nist", "cis"], default="nist",
+                              help="Compliance framework (default: nist)")
+
     mock_p = subs.add_parser("mock", help="Generate synthetic sample data")
 
     args = parser.parse_args()
@@ -292,6 +309,8 @@ examples:
         "report": cmd_report,
         "whatif": cmd_whatif,
         "recommend": cmd_recommend,
+        "risk-score": cmd_risk_score,
+        "compliance": cmd_compliance,
         "mock": cmd_mock,
     }
 
@@ -299,6 +318,49 @@ examples:
         commands[args.command](args)
     else:
         parser.print_help()
+
+
+def cmd_risk_score(args: argparse.Namespace) -> None:
+    """Score attack paths by risk."""
+    input_dir = Path(args.input)
+    graph = _build_graph_from_dir(input_dir, args.domain)
+
+    all_paths_raw = []
+    if args.source:
+        source_id = _resolve_source(graph, args.source)
+        if source_id:
+            paths = find_paths_to_hvt(graph, source_id)
+            for p in paths:
+                all_paths_raw.append(p)
+    else:
+        for node in graph.get_all_nodes():
+            paths = find_paths_to_hvt(graph, node.id)
+            all_paths_raw.extend(paths[:5])
+
+    scores = []
+    path_node_lists = []
+    for p in all_paths_raw:
+        edge_type_names = [e.edge_type.value for e in p.edges] if p.edges else []
+        ps = score_path(graph, p.nodes, edge_type_names)
+        scores.append(ps)
+        path_node_lists.append(p.nodes)
+
+    chokepoints = identify_chokepoints(graph, path_node_lists)
+    print_risk_report(scores, chokepoints)
+
+
+def cmd_compliance(args: argparse.Namespace) -> None:
+    """Map findings to compliance frameworks."""
+    input_dir = Path(args.input)
+    graph = _build_graph_from_dir(input_dir, args.domain)
+
+    findings: list[Finding] = []
+    findings.extend(find_priv_esc_patterns(graph))
+    findings.extend(find_kerberoastable(graph))
+    findings.extend(find_delegation_issues(graph))
+
+    report = map_findings_to_framework(findings, args.framework)
+    print_compliance_report(report)
 
 
 if __name__ == "__main__":
