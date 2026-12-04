@@ -96,3 +96,10 @@ Zero external dependencies. Python 3.8+ stdlib only.
 ## License
 
 MIT
+
+## Docker
+
+```bash
+docker build -t rumaiiis/attack-path-mapper .
+docker run --rm rumaiiis/attack-path-mapper --help
+```
