@@ -180,6 +180,30 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         prog="attack-path",
         description="Map attack paths through AD and cloud identity environments",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""\
+examples:
+  # Generate synthetic sample data to try the tool
+  attack-path mock -o ./sample-data
+
+  # Build an identity graph from AD and cloud exports
+  attack-path map -i ./sample-data --domain lab.corp.test
+
+  # Analyze attack paths from a compromised user to Domain Admins
+  attack-path analyze -i ./exports --source jsmith --target "Domain Admins"
+
+  # Find all paths from a compromised account to high-value targets
+  attack-path analyze -i ./exports --source svc_backup
+
+  # Generate a full HTML report for stakeholders
+  attack-path report -i ./exports --domain lab.corp.test -o ./reports
+
+  # Map a hybrid environment with AD, Azure, and AWS data
+  attack-path map -i ./hybrid-exports --domain lab.corp.test
+
+  # Analyze with a custom domain name
+  attack-path analyze -i ./exports --domain staging.corp.test -s admin_svc -t "Enterprise Admins"
+""",
     )
     parser.add_argument("-o", "--output", default="./output", help="Output directory")
 
