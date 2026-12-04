@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from typing import Optional
+from typing import Any, Optional
 
 from attack_path_mapper.models import Edge, EdgeType, Node, NodeType
 
@@ -92,7 +92,7 @@ class IdentityGraph:
                 count += 1
         return count
 
-    def stats(self) -> dict:
+    def stats(self) -> dict[str, Any]:
         """Return summary statistics about the graph."""
         type_counts: dict[str, int] = defaultdict(int)
         for node in self._nodes.values():

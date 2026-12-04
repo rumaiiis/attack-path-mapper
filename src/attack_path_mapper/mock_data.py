@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 
-def generate_ad_users(domain: str = "corp.test") -> list[dict]:
+def generate_ad_users(domain: str = "corp.test") -> list[dict[str, Any]]:
     """Generate synthetic AD user export."""
     users = [
         {"sAMAccountName": "jsmith", "Enabled": True, "adminCount": 0,
@@ -53,7 +54,7 @@ def generate_ad_users(domain: str = "corp.test") -> list[dict]:
     return users
 
 
-def generate_ad_groups(domain: str = "corp.test") -> list[dict]:
+def generate_ad_groups(domain: str = "corp.test") -> list[dict[str, Any]]:
     """Generate synthetic AD group membership data."""
     groups = [
         {"group_name": "Domain Admins", "member": "agarcia"},
@@ -76,7 +77,7 @@ def generate_ad_groups(domain: str = "corp.test") -> list[dict]:
     return groups
 
 
-def generate_azure_roles(tenant: str = "contoso.test") -> list[dict]:
+def generate_azure_roles(tenant: str = "contoso.test") -> list[dict[str, Any]]:
     """Generate synthetic Azure/Entra role assignment data."""
     return [
         {"roleName": "Global Administrator", "principalName": "admin@contoso.test",
@@ -98,7 +99,7 @@ def generate_azure_roles(tenant: str = "contoso.test") -> list[dict]:
     ]
 
 
-def generate_aws_iam(account: str = "123456789012") -> list[dict]:
+def generate_aws_iam(account: str = "123456789012") -> list[dict[str, Any]]:
     """Generate synthetic AWS IAM data."""
     return [
         {"type": "user", "name": "deploy-bot", "arn": f"arn:aws:iam::{account}:user/deploy-bot",
