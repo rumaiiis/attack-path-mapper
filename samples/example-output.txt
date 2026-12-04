@@ -1,0 +1,40 @@
+$ attack-path --mock paths --target "Domain Admins"
+
+[*] Loading mock AD environment...
+    Users: 24  Groups: 8  Computers: 6  Relationships: 47
+
+[*] High-value targets identified:
+    - Domain Admins (group, 3 members)
+    - Enterprise Admins (group, 1 member)
+    - YOURDC01$ (computer, domain controller)
+
+[*] Finding shortest paths to "Domain Admins"...
+
+--- Path 1 (length: 3) ---
+  svc_backup (user)
+    --[MemberOf]--> Backup Operators (group)
+    --[WriteDACL]--> IT Admins (group)
+    --[MemberOf]--> Domain Admins (group)
+  Risk: HIGH -- service account with path to DA via writable DACL
+
+--- Path 2 (length: 4) ---
+  j.smith (user)
+    --[MemberOf]--> Helpdesk (group)
+    --[GenericAll]--> WS-PC014 (computer)
+    --[HasSession]--> admin.jones (user)
+    --[MemberOf]--> Domain Admins (group)
+  Risk: HIGH -- session harvesting via GenericAll on workstation
+
+--- Path 3 (length: 2) ---
+  sqlsvc (user, Kerberoastable SPN: MSSQLSvc/DB01.corp.test:1433)
+    --[MemberOf]--> Server Admins (group)
+    --[MemberOf]--> Domain Admins (group)
+  Risk: CRITICAL -- Kerberoastable account with direct DA path
+
+[*] Privilege escalation findings:
+    Kerberoastable SPNs:        2
+    Unconstrained delegation:   1
+    Dangerous ACLs:             4
+    Nested group chains:        3
+
+[*] Report written to output/attack-paths.html
