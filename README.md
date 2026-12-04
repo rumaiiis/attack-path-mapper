@@ -87,6 +87,7 @@ Zero external dependencies. Python 3.8+ stdlib only.
 - [entra-posture-audit](https://github.com/rumaiiis/entra-posture-audit) -- Entra ID security posture checks
 - [cloud-audit-toolkit](https://github.com/rumaiiis/cloud-audit-toolkit) -- AWS security audit with CIS mapping
 - [sentinel-coverage-dashboard](https://github.com/rumaiiis/sentinel-coverage-dashboard) -- ATT&CK detection coverage mapping
+- [attack-simulation-framework](https://github.com/rumaiiis/attack-simulation-framework) -- adversary emulation with ATT&CK playbooks
 
 ## Author
 
