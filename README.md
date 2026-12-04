@@ -13,6 +13,43 @@ attack-path analyze --input ./samples    # find attack paths
 attack-path report --input ./samples -o ./output   # HTML report
 ```
 
+## Sample output
+
+```text
+$ attack-path analyze --input ./samples
+
+[*] Loaded 45 users, 12 groups, 8 computers, 94 ACL entries
+[*] Built identity graph: 65 nodes, 187 edges
+[*] Target: Domain Admins (CN=Domain Admins,CN=Users,DC=corp,DC=test)
+
+Attack paths found: 7
+
+Path 1 (risk: 92/100, 3 hops):
+  svc-backup@corp.test
+    --[GenericAll]--> YOURDC01.corp.test
+    --[DCSync]--> Domain Admins
+  Why: Service account with unconstrained GenericAll on the DC
+
+Path 2 (risk: 78/100, 4 hops):
+  j.helpdesk@corp.test
+    --[MemberOf]--> IT-Support
+    --[WriteDacl]--> Server-Admins
+    --[MemberOf]--> Domain Admins
+  Why: Nested group chain with WriteDacl pivot
+
+Path 3 (risk: 71/100, 2 hops):
+  web-app$@corp.test
+    --[Unconstrained Delegation]--> TGT cache
+    --[Pass-the-Ticket]--> Domain Admins
+  Why: Machine account with unconstrained delegation
+
+[!] Kerberoastable accounts: 3 (svc-sql, svc-backup, svc-web)
+[!] Unconstrained delegation: 2 (web-app$, file-srv$)
+
+Summary: 7 paths, 3 critical, 2 high, 2 medium
+HTML report saved to output/attack_paths_report.html
+```
+
 ## What it finds
 
 **Kerberoasting** -- users with SPNs set, flagged higher if they're in admin groups (T1558.003).
