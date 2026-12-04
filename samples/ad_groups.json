@@ -1,0 +1,66 @@
+[
+  {
+    "group_name": "Domain Admins",
+    "member": "agarcia"
+  },
+  {
+    "group_name": "Domain Admins",
+    "member": "dkim"
+  },
+  {
+    "group_name": "Server Operators",
+    "member": "svc_backup"
+  },
+  {
+    "group_name": "Server Operators",
+    "member": "web_admin"
+  },
+  {
+    "group_name": "IT Staff",
+    "member": "jsmith"
+  },
+  {
+    "group_name": "IT Staff",
+    "member": "web_admin"
+  },
+  {
+    "group_name": "IT Staff",
+    "member": "helpdesk1"
+  },
+  {
+    "group_name": "Helpdesk",
+    "member": "helpdesk1"
+  },
+  {
+    "group_name": "Helpdesk",
+    "member": "jsmith"
+  },
+  {
+    "group_name": "Server Operators",
+    "member": "IT Staff"
+  },
+  {
+    "group_name": "Engineering",
+    "member": "clee"
+  },
+  {
+    "group_name": "Engineering",
+    "member": "bwilson"
+  },
+  {
+    "group_name": "HR",
+    "member": "bwilson"
+  },
+  {
+    "group_name": "SQL Admins",
+    "member": "svc_sql"
+  },
+  {
+    "group_name": "SQL Admins",
+    "member": "agarcia"
+  },
+  {
+    "group_name": "Backup Operators",
+    "member": "svc_backup"
+  }
+]

@@ -1,0 +1,58 @@
+[
+  {
+    "roleName": "Global Administrator",
+    "principalName": "admin@contoso.test",
+    "principalType": "User",
+    "scope": "/",
+    "assignmentType": "direct"
+  },
+  {
+    "roleName": "Global Administrator",
+    "principalName": "breakglass@contoso.test",
+    "principalType": "User",
+    "scope": "/",
+    "assignmentType": "direct"
+  },
+  {
+    "roleName": "Application Administrator",
+    "principalName": "appadmin@contoso.test",
+    "principalType": "User",
+    "scope": "/",
+    "assignmentType": "direct"
+  },
+  {
+    "roleName": "User Access Administrator",
+    "principalName": "iam-team@contoso.test",
+    "principalType": "Group",
+    "scope": "/subscriptions/sub-001",
+    "assignmentType": "direct"
+  },
+  {
+    "roleName": "Privileged Role Administrator",
+    "principalName": "admin@contoso.test",
+    "principalType": "User",
+    "scope": "/",
+    "assignmentType": "direct"
+  },
+  {
+    "roleName": "Exchange Administrator",
+    "principalName": "mailadmin@contoso.test",
+    "principalType": "User",
+    "scope": "/",
+    "assignmentType": "direct"
+  },
+  {
+    "roleName": "Helpdesk Administrator",
+    "principalName": "helpdesk-sp",
+    "principalType": "ServicePrincipal",
+    "scope": "/",
+    "assignmentType": "direct"
+  },
+  {
+    "roleName": "Reader",
+    "principalName": "analyst@contoso.test",
+    "principalType": "User",
+    "scope": "/subscriptions/sub-001",
+    "assignmentType": "direct"
+  }
+]

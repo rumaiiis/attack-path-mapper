@@ -1,0 +1,210 @@
+"""Command-line interface for the attack path mapper."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from attack_path_mapper.analyzers.delegation import find_delegation_issues
+from attack_path_mapper.analyzers.kerberoast import find_kerberoastable
+from attack_path_mapper.analyzers.path_finder import find_paths_to_hvt, find_shortest_path
+from attack_path_mapper.analyzers.priv_esc import find_priv_esc_patterns
+from attack_path_mapper.graph import IdentityGraph
+from attack_path_mapper.mock_data import write_sample_data
+from attack_path_mapper.models import Finding, Severity
+from attack_path_mapper.parsers.ad_parser import build_ad_graph
+from attack_path_mapper.parsers.aws_parser import parse_aws_iam
+from attack_path_mapper.parsers.azure_parser import parse_azure_roles
+from attack_path_mapper.reporter import generate_report
+
+
+def cmd_map(args: argparse.Namespace) -> None:
+    """Build identity graph from input data."""
+    input_dir = Path(args.input)
+    if not input_dir.exists():
+        print(f"Input directory not found: {input_dir}")
+        sys.exit(1)
+
+    graph = _build_graph_from_dir(input_dir, args.domain)
+    stats = graph.stats()
+
+    print(f"Graph built: {stats['total_nodes']} nodes, {stats['total_edges']} edges")
+    print(f"High-value targets: {stats['high_value_targets']}")
+    print("\nNode types:")
+    for ntype, count in sorted(stats["node_types"].items()):
+        print(f"  {ntype}: {count}")
+    print("\nEdge types:")
+    for etype, count in sorted(stats["edge_types"].items()):
+        print(f"  {etype}: {count}")
+
+
+def cmd_analyze(args: argparse.Namespace) -> None:
+    """Analyze identity graph for attack paths and priv esc."""
+    input_dir = Path(args.input)
+    graph = _build_graph_from_dir(input_dir, args.domain)
+
+    all_findings: list[Finding] = []
+    all_findings.extend(find_priv_esc_patterns(graph))
+    all_findings.extend(find_kerberoastable(graph))
+    all_findings.extend(find_delegation_issues(graph))
+
+    all_findings.sort(key=lambda f: list(Severity).index(f.severity))
+
+    if args.target:
+        target_id = _resolve_target(graph, args.target)
+        if not target_id:
+            print(f"Target not found: {args.target}")
+            sys.exit(1)
+
+    paths = []
+    if args.source:
+        source_id = _resolve_source(graph, args.source)
+        if source_id:
+            if args.target:
+                target_id = _resolve_target(graph, args.target)
+                if target_id:
+                    path = find_shortest_path(graph, source_id, target_id)
+                    if path:
+                        paths.append(path)
+            else:
+                paths = find_paths_to_hvt(graph, source_id)
+
+    sev_counts = {}
+    for f in all_findings:
+        sev_counts[f.severity.value] = sev_counts.get(f.severity.value, 0) + 1
+
+    print(f"\nAnalysis complete: {len(all_findings)} findings")
+    for sev, count in sev_counts.items():
+        print(f"  {sev}: {count}")
+
+    if paths:
+        print(f"\nAttack paths found: {len(paths)}")
+        for i, p in enumerate(paths[:10], 1):
+            print(f"  {i}. {p.description} (risk: {p.risk_score})")
+
+    for f in all_findings:
+        print(f"\n[{f.severity.value.upper()}] {f.title}")
+        print(f"  {f.description}")
+        if f.technique_id:
+            print(f"  MITRE: {f.technique_id}")
+
+
+def cmd_report(args: argparse.Namespace) -> None:
+    """Generate HTML report."""
+    input_dir = Path(args.input)
+    graph = _build_graph_from_dir(input_dir, args.domain)
+
+    findings: list[Finding] = []
+    findings.extend(find_priv_esc_patterns(graph))
+    findings.extend(find_kerberoastable(graph))
+    findings.extend(find_delegation_issues(graph))
+
+    paths = []
+    for node in graph.get_all_nodes():
+        node_paths = find_paths_to_hvt(graph, node.id)
+        paths.extend(node_paths)
+
+    output_dir = Path(args.output)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    path = generate_report(graph, findings, paths, output_dir / "attack-path-report.html")
+    print(f"Report generated: {path}")
+    print(f"  {len(findings)} findings, {len(paths)} attack paths")
+
+
+def cmd_mock(args: argparse.Namespace) -> None:
+    """Generate synthetic sample data."""
+    output_dir = Path(args.output)
+    paths = write_sample_data(output_dir)
+    print("Sample data generated:")
+    for name, path in paths.items():
+        print(f"  {name}: {path}")
+
+
+def _build_graph_from_dir(input_dir: Path, domain: str = "corp.test") -> IdentityGraph:
+    """Build identity graph from files in a directory."""
+    graph = IdentityGraph()
+
+    users_file = input_dir / "ad_users.json"
+    groups_file = input_dir / "ad_groups.json"
+    if users_file.exists() and groups_file.exists():
+        ad_graph = build_ad_graph(users_file, groups_file, domain=domain)
+        for node in ad_graph.get_all_nodes():
+            graph.add_node(node)
+        for edge in ad_graph.get_all_edges():
+            graph.add_edge(edge)
+
+    azure_file = input_dir / "azure_roles.json"
+    if azure_file.exists():
+        az_graph = parse_azure_roles(azure_file, tenant=domain)
+        for node in az_graph.get_all_nodes():
+            graph.add_node(node)
+        for edge in az_graph.get_all_edges():
+            graph.add_edge(edge)
+
+    aws_file = input_dir / "aws_iam.json"
+    if aws_file.exists():
+        aws_graph = parse_aws_iam(aws_file)
+        for node in aws_graph.get_all_nodes():
+            graph.add_node(node)
+        for edge in aws_graph.get_all_edges():
+            graph.add_edge(edge)
+
+    graph.mark_high_value_targets()
+    return graph
+
+
+def _resolve_target(graph: IdentityGraph, name: str) -> str | None:
+    for node in graph.get_all_nodes():
+        if node.name.lower() == name.lower() or node.id == name:
+            return node.id
+    return None
+
+
+def _resolve_source(graph: IdentityGraph, name: str) -> str | None:
+    return _resolve_target(graph, name)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        prog="attack-path",
+        description="Map attack paths through AD and cloud identity environments",
+    )
+    parser.add_argument("-o", "--output", default="./output", help="Output directory")
+
+    subs = parser.add_subparsers(dest="command")
+
+    map_p = subs.add_parser("map", help="Build identity graph from input data")
+    map_p.add_argument("--input", "-i", required=True, help="Input directory with AD/Azure/AWS exports")
+    map_p.add_argument("--domain", default="corp.test", help="Domain name (default: corp.test)")
+
+    analyze_p = subs.add_parser("analyze", help="Analyze for attack paths and priv esc")
+    analyze_p.add_argument("--input", "-i", required=True, help="Input directory")
+    analyze_p.add_argument("--domain", default="corp.test", help="Domain name")
+    analyze_p.add_argument("--source", "-s", help="Source node (compromised account)")
+    analyze_p.add_argument("--target", "-t", help="Target node or group")
+
+    report_p = subs.add_parser("report", help="Generate HTML attack path report")
+    report_p.add_argument("--input", "-i", required=True, help="Input directory")
+    report_p.add_argument("--domain", default="corp.test", help="Domain name")
+
+    mock_p = subs.add_parser("mock", help="Generate synthetic sample data")
+
+    args = parser.parse_args()
+
+    commands = {
+        "map": cmd_map,
+        "analyze": cmd_analyze,
+        "report": cmd_report,
+        "mock": cmd_mock,
+    }
+
+    if args.command in commands:
+        commands[args.command](args)
+    else:
+        parser.print_help()
+
+
+if __name__ == "__main__":
+    main()
